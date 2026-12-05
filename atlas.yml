@@ -1,8 +1,0 @@
-# Who our Atlas is; .atlas-engine/bin/register-atlas reads it to peer. See docs/members.md#directory.
-
-id: fcpublicmedia
-name: "FC Public Media"
-url: "https://www.fcpublicmedia.org"
-repo: FC-Public-Media/fcpublicmedia.org
-scope: fort-collins
-reports: "reports/aggregate-*"
