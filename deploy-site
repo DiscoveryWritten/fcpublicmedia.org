@@ -1,15 +1,26 @@
 #!/bin/sh
 # Build site/ at a commit and upload it to the Cloudflare Pages project fcpm-new (fcpublicmedia.org).
+# Linux, macOS, or Git Bash on Windows; deploy-site.ps1 is the same in PowerShell.
 #
 #   ./deploy-site                  build HEAD, check it, upload it as production
 #   ./deploy-site --build          build and check only; keep the copy and say where
 #   FCPM_DEPLOY_REV=<commit> ./deploy-site
 #
-# Needs jekyll, python3 (or PYTHON=...), node, and CLOUDFLARE_API_TOKEN for the upload.
+# Needs Ruby with jekyll, Python 3 (or PYTHON=...), Node 22+, and CLOUDFLARE_API_TOKEN for the upload.
 
 set -eu
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-py() { "${PYTHON:-python3}" "$@"; }
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    uv=$(command -v uv 2>/dev/null || echo "${LOCALAPPDATA:-}/Microsoft/WinGet/Links/uv.exe")
+    if [ -n "${PYTHON:-}" ]; then py() { "$PYTHON" "$@"; }
+    elif command -v py >/dev/null 2>&1; then py() { command py -3 "$@"; }
+    elif [ -x "$uv" ]; then py() { "$uv" run --no-project --python 3.12 python "$@"; }
+    else py() { python "$@"; }
+    fi
+    jekyll() { ruby -S jekyll "$@"; } ;;
+  *) py() { "${PYTHON:-python3}" "$@"; } ;;
+esac
 
 COPY="$(mktemp -d)/site-deploy"
 git -C "$ROOT" worktree add --quiet --detach "$COPY" "${FCPM_DEPLOY_REV:-HEAD}"
