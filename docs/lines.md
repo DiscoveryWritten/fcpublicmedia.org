@@ -65,7 +65,8 @@ writer's commits only add entries, each naming its channel (`Tell-Channel: C`). 
 push through the origin's door, which now tells it the pusher. It takes:
 
 - on `retain/lines`, a push that changes only the pusher's own folder;
-- on a pile, commits that are each signed by a keyholder the pile names and pushed by that same keyholder;
+- on a pile, commits that are each signed by a keyholder the pile names and pushed by that same keyholder.
+  A new pile's writer is the key that writer published, `lines/<writer>/signer.pub`, checked before its hook runs;
 - from the writer, only new entries, with every earlier one untouched. The pile's own `hooks/admit`
   admits each one, played from the pile as it stood before. Then data-pile's `verify` must pass;
 - from the reader, only `shape/hears`.
@@ -75,7 +76,8 @@ Tests: `machines/test_lines.py`:
 - a pile that hears nothing, then one shape, then an answer back;
 - another machine's folder, and a push by someone who did not sign;
 - a read from a neighbor's copy with the origin away;
-- a forged pile, refused by the reader's own check.
+- a forged pile, refused by the reader's own check;
+- a stranger's pile in a writer's name, refused before its hook runs.
 
 ## On a machine
 

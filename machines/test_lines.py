@@ -129,6 +129,39 @@ class Lines(unittest.TestCase):
         self.assertEqual(check.returncode, 1)
         self.assertIn("not signed by a key this pile names", check.stdout)
 
+    def test_a_strangers_pile_never_runs_its_hook(self):
+        for who in ("digitization", "production"):
+            self.lines(who, "reader")
+        repo, ran = self.tmp / "origin/FC-Public-Media/fcpublicmedia.org", self.tmp / "ran"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.tmp / "stranger")], check=True)
+        key = " ".join((self.tmp / "stranger.pub").read_text().split()[:2])
+        age = subprocess.run(["git", "-C", str(repo), "show", "retain/lines:lines/production/reader.age.pub"],
+                             capture_output=True, text=True, check=True).stdout
+        who, tree = "digitization@lines.fcpublicmedia.local", self.tmp / "pile"
+        for path, text in {"pile.yml": "writer: digitization\nreader: production\n", "keys/pile.age.pub": age,
+                           "keys/drop.signers": f"drop {key}\n", "keys/allowed_signers": f"{who} {key}\n",
+                           "shape/hears": "keychain\n", "hooks/admit": f"open({str(ran)!r}, 'w')\n"}.items():
+            (tree / path).parent.mkdir(parents=True, exist_ok=True)
+            (tree / path).write_text(text)
+        env = dict(os.environ, GIT_DIR=str(repo), GIT_WORK_TREE=str(tree), GIT_INDEX_FILE=str(self.tmp / "index"))
+
+        def commit(message, *parent):
+            subprocess.run(["git", "add", "-A", "."], env=env, cwd=tree, check=True)
+            made = subprocess.run(["git", "write-tree"], env=env, capture_output=True, text=True, check=True).stdout.strip()
+            return subprocess.run(["git", "-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen", "-c", f"user.signingkey={self.tmp / 'stranger'}",
+                                   "-c", "user.name=digitization", "-c", f"user.email={who}", "commit-tree", made, "-S", *parent, "-m", message],
+                                  env=env, capture_output=True, text=True, check=True).stdout.strip()
+        born = commit("born")
+        (tree / "inbox").mkdir()
+        (tree / "inbox/manifest.json").write_text('{"entries": []}')
+        told = commit("told\n\nTell-Channel: keychain", "-p", born)
+        check = subprocess.run([sys.executable, str(ROOT / "machines/origin/door-hooks/lines-gate"), "--check", "0" * 40, told,
+                                "refs/heads/retain/pile/digitization.production"], capture_output=True, text=True,
+                               env=dict(os.environ, GIT_DIR=str(repo), FCPM_PILE_ENGINE=str(ROOT / ".pile-engine")))
+        self.assertFalse(ran.exists(), "the stranger's hook ran")
+        self.assertEqual(check.returncode, 1, check.stdout)
+        self.assertIn("published signer", check.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
