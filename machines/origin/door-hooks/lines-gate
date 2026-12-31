@@ -7,7 +7,8 @@ came: nothing about who pushed it, everything about who signed it. FCPM_LINES_SL
 
   retain/lines              each machine writes only its own folder, lines/<holder>/
   retain/pile/W.R[.gN]      the pile W tells R. Every commit is signed by a key the pile names
-                            (keys/allowed_signers, from its birth) and pushed by its signer. W's commits
+                            (keys/allowed_signers, from its birth) and pushed by its signer. W's key there
+                            is the one it published, lines/W/signer.pub. W's commits
                             only add entries, each admitted by the pile's own hooks/admit (its shape,
                             played from the pile as it stood before); R's only change shape/hears.
                             The entries before are untouched, and data-pile's verify passes.
@@ -91,6 +92,10 @@ def birth(new, ref, holder, writer, reader):
     to = (show(root, "keys/pile.age.pub") or "").strip()
     if not AGE.fullmatch(to) or to != (show(SLICE, f"lines/{reader}/reader.age.pub") or "").strip():
         no(ref, f"a new pile is sealed to {reader}'s own reader key, lines/{reader}/reader.age.pub")
+    known = (show(SLICE, f"lines/{writer}/signer.pub") or "").split()[:2]
+    named = [l.split()[1:3] for l in (show(root, "keys/allowed_signers") or "").splitlines() if l.startswith(writer + DOMAIN)]
+    if not known or named != [known]:
+        no(ref, f"a new pile names {writer}'s published signer, lines/{writer}/signer.pub (`lines reader` publishes it)")
     for path in BIRTH:
         if show(root, path) is None:
             no(ref, f"a new pile is born with {path}")
